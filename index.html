@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>高速酒驾查处助手</title>
+    
+    <!-- PWA 配置 -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1E88E5">
+    <link rel="apple-touch-icon" href="icon.png">
+
+    <style>
+        :root { --primary: #1E88E5; --bg: #F4F6F8; --card: #FFF; --text: #2C3E50; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding-bottom: 80px; -webkit-tap-highlight-color: transparent; }
+        
+        /* 首页样式 */
+        .home-container { padding: 20px; max-width: 600px; margin: 0 auto; min-height: 90vh; display: flex; flex-direction: column; }
+        .app-header { text-align: center; margin: 30px 0; }
+        .grid-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; flex: 1; }
+        .menu-item { background: var(--card); padding: 25px 15px; text-align: center; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); cursor: pointer; border-top: 4px solid transparent; }
+        .menu-item:active { transform: scale(0.98); background: #fafafa; }
+        .item-drunk { border-color: #D32F2F; color: #B71C1C; }
+        .item-alcohol { border-color: #F9A825; color: #F57F17; }
+        .icon { font-size: 32px; display: block; margin-bottom: 8px; }
+        .copyright { text-align: center; font-size: 12px; color: #90A4AE; margin-top: 40px; padding-bottom: 20px; }
+
+        /* 流程页样式 */
+        .process-container { display: none; max-width: 600px; margin: 0 auto; }
+        
+        /* 顶部导航栏修改：左侧返回按钮，标题居中 */
+        .navbar { background: #0D47A1; color: white; padding: 15px; position: sticky; top: 0; z-index: 100; display: flex; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.15); }
+        .btn-exit { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 12px; border-radius: 6px; font-size: 14px; cursor: pointer; display: flex; align-items: center;}
+        .navbar h2 { flex: 1; text-align: center; margin: 0; font-size: 18px; margin-right: 30px; /* 为了视觉平衡右侧留空 */ }
+        
+        .step-list { padding: 15px; }
+        .step-card { background: var(--card); border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-left: 5px solid #CFD8DC; }
+        .step-card.active { border-left-color: var(--primary); transform: scale(1.01); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .step-card.completed { border-left-color: #4CAF50; background: #F1F8E9; opacity: 0.85; }
+        
+        .step-header { display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+        .step-title { font-weight: bold; color: #0D47A1; font-size: 17px; }
+        .step-status { font-size: 12px; padding: 2px 8px; border-radius: 4px; background: #eee; }
+        
+        .step-content { font-size: 16px; line-height: 1.7; color: #333; white-space: pre-wrap; }
+        
+        /* 图片区域样式 */
+        .img-btn { margin-top: 12px; background: #E3F2FD; color: #1565C0; border: none; padding: 8px 15px; border-radius: 20px; font-size: 14px; font-weight: 600; display: flex; align-items: center; cursor: pointer; width: fit-content; }
+        .img-area { display: none; margin-top: 12px; background: #FAFAFA; border: 1px solid #EEE; border-radius: 8px; padding: 10px; }
+        .img-item { margin-bottom: 15px; }
+        .img-item:last-child { margin-bottom: 0; }
+        .img-item img { width: 100%; border-radius: 4px; display: block; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .img-desc { font-size: 12px; color: #666; margin-top: 5px; text-align: center; }
+
+        .checkbox-area { margin-top: 15px; padding-top: 15px; border-top: 1px dashed #ddd; }
+        .check-label { display: flex; align-items: center; cursor: pointer; font-weight: bold; color: #555; }
+        .check-label input { transform: scale(1.3); margin-right: 10px; }
+
+        .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: white; padding: 12px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); display: flex; gap: 10px; z-index: 99; }
+        .btn-main { flex: 1; padding: 12px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; background: var(--primary); color: white; }
+        .btn-main:disabled { background: #B0BEC5; }
+        .btn-prev { flex: 0.4; background: #ECEFF1; color: #546E7A; }
+
+        /* 图片放大 Modal */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 2000; justify-content: center; align-items: center; }
+        .modal img { max-width: 98%; max-height: 80vh; }
+        .modal-close { position: absolute; top: 20px; right: 20px; color: white; font-size: 35px; font-weight: bold; cursor: pointer; }
+        
+        .report-box { background: #263238; color: #ECEFF1; padding: 15px; border-radius: 8px; white-space: pre-wrap; font-family: monospace; margin: 15px; text-align: left; font-size: 13px;}
+    </style>
+</head>
+<body>
+
+    <!-- 首页 -->
+    <div id="homePage" class="home-container">
+        <div class="app-header">
+            <h1>高速酒驾查处助手</h1>
+            <p>请选择处置场景</p>
+        </div>
+        <div class="grid-menu">
+            <div class="menu-item item-drunk" onclick="startApp('accident_drunk')">
+                <span class="icon">🚑</span> 事故 - 醉驾
+            </div>
+            <div class="menu-item item-alcohol" onclick="startApp('accident_alcohol')">
+                <span class="icon">🚧</span> 事故 - 酒驾
+            </div>
+            <div class="menu-item item-drunk" onclick="startApp('patrol_drunk')">
+                <span class="icon">🚓</span> 巡逻 - 醉驾
+            </div>
+            <div class="menu-item item-alcohol" onclick="startApp('patrol_alcohol')">
+                <span class="icon">🚕</span> 巡逻 - 酒驾
+            </div>
+            <div class="menu-item item-drunk" onclick="startApp('crackdown_drunk')">
+                <span class="icon">👮</span> 整治 - 醉驾
+            </div>
+            <div class="menu-item item-alcohol" onclick="startApp('crackdown_alcohol')">
+                <span class="icon">🚦</span> 整治 - 酒驾
+            </div>
+        </div>
+        <div class="copyright">丽水市公安局交管支队高速四大队 朱俊达</div>
+    </div>
+
+    <!-- 流程页 -->
+    <div id="processPage" class="process-container">
+        <div class="navbar">
+            <button class="btn-exit" onclick="exitApp()">🏠 返回首页</button>
+            <h2 id="pageTitle">处置中</h2>
+        </div>
+        <div id="stepListContainer" class="step-list"></div>
+        <div class="bottom-bar">
+            <button class="btn-main btn-prev" onclick="prevStep()">上一步</button>
+            <button id="nextBtn" class="btn-main" onclick="nextStep()" disabled>下一步</button>
+        </div>
+    </div>
+
+    <!-- 报告页 -->
+    <div id="reportPage" class="process-container" style="text-align: center;">
+        <div class="navbar">
+            <button class="btn-exit" onclick="exitApp()">🏠 返回首页</button>
+            <h2>✅ 处置结束</h2>
+        </div>
+        <div style="padding: 30px 15px;">
+            <div style="font-size: 50px;">📋</div>
+            <h3>执法记录已生成</h3>
+            <div id="reportText" class="report-box"></div>
+            <button class="btn-main" style="width:100%" onclick="exitApp()">返回首页</button>
+        </div>
+    </div>
+
+    <!-- 图片放大弹窗 -->
+    <div id="imgModal" class="modal" onclick="this.style.display='none'">
+        <span class="modal-close">&times;</span>
+        <img id="modalImg">
+    </div>
+
+    <script>
+        // PWA Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+        }
+
+        // ================= 数据配置区 =================
+        const dataStore = {
+            // 1. 事故 - 酒驾 (含3图步骤)
+            'accident_alcohol': {
+                title: '事故 - 酒驾',
+                steps: [
+                    {
+                        text: "步骤一：到达现场，确保执法记录仪工作正常，将相关当事人转移到护栏外或其它安全区域，做好现场安全防护，设置好防闯入设备。指令现场辅警看好当事人，确保其安全。现场至少需要两个民警、呼气式酒精测试仪、保温箱（里面放置一个数码鹰）、封装袋、封条、液体胶水、黑色签字笔、印泥。",
+                        image: "images/equipment.jpg", desc: "所需装备合集"
+                    },
+                    "步骤二：在现场用快测棒对在场所有人员进行测试，确认驾驶员存在酒驾或醉驾情形，上报值班领导，请求支援。",
+                    "步骤三：要求当事人出示驾驶证、行驶证，保管好事故车辆钥匙。询问是谁开的车，当事人是什么时候、在哪里喝的酒，是不是党员，是不是公职人员。",
+                    {
+                        text: "步骤四：在等待另一个民警到达现场前，将相关情况报告指挥中心，查询相关车辆卡口照片及事故视频，确定驾驶人员以及违法时间（卡口时间为违法时间），如果车上有行车记录仪，进行调取保存。拍摄人车合一照、车辆位置方位照，要求前后角度，能够显示位置信息和公里桩数。对事故现场进行拍照勘察，制作相关文书。",
+                        image: "images/monitor.jpg", desc: "卡口照片示例"
+                    },
+                    "步骤五：在另一民警到达现场后，检查呼气式酒精测试仪标定有效性、时间（与北京时间校对）、打印纸、单位（mg/100ml）是否正常。对现场人员进行呼气式酒精测试，注意双车或多车事故对所有驾驶员及不能排除有驾驶嫌疑的饮酒人员都要进行测试。",
+                    "步骤六：用呼气式酒精测试仪进行测试时，记录好呼气时间，指令辅警数码鹰全程录像，并用手机进行拍照，照片要求包含民警和当事人的全景照片。呼气后，拍摄结果数值的照片（两位民警入镜）。\n注意：呼气时间和查获时间不超过20分钟，从要求进行呼气测试起15分钟内仍不配合或未成功，视为拒绝呼气式测试，开具强制措施，强制其到医院采血；测试仪显示血液酒精含量数值的，即为测试成功，不得再次对嫌疑人进行检测。",
+                    "步骤七：让当事人确认呼气式酒精测试仪的结果，询问对于测试结果有无异议，在酒精测试仪上输入相关信息（车牌号、驾驶证号、姓名等信息），打印呼气式仪结果单据。",
+                    "步骤八：两个民警在测试结果单上签名字，注明查获地点，如果是在收费站请写明进出口内外广场。注意：车牌后写明车型，执法单位写到大队一级。",
+                    {
+                        text: "步骤九：让当事人在测试结果单上签字、捺手印，如果当事人拒签，则注明当事人拒签。注意：无异议、名字都要签，此时要指令辅警拍照，签无异议和签名字各需拍照一张，要求能看清当事人面部特征。如果有见证人让其签字，留下身份证号码和手机号码。",
+                        image: "images/print_slip.jpg", desc: "规范填写的呼气结果单"
+                    },
+                    "步骤十：一个民警在当事人或见证人的见证下对车辆（包括后备箱）进行细致勘察，排除在车上饮酒的嫌疑，拍摄车辆内部照片若干张。如有酒瓶等相关物证，进行采集封装，并制作现场检查笔录。",
+                    "步骤十一：另一个民警向值班领导请示采取强制措施，必须报告要扣留驾驶证、抽血以及扣留机动车。领导同意后，用代码1712（扣证+抽血，记得拍照）和5093（扣车，记得拍照）开具强制措施，强制单上违法时间为卡口照片时间和地点，如果没有，用报警时间和地点,填写扣车单，备注车辆移至不影响交通安全的地方。有挂车的，备注填写挂车信息，如浙K1234挂/重型平板半挂车。注意：处理单位选择六大队。（如果是带至安全区域再行开具强制措施凭证，必须告知嫌疑人为确保安全，将其带至安全区域；如果使用警车将当事人带回队部处理，应履行口头传唤程序“因你涉嫌饮酒后驾驶机动车的违法行为，根据《公安机关办理行政案件程序规定》第53条之规定，现口头传唤你到高速X大队接受处理”并通知家属。）",
+                    "步骤十二：有涂改的现场让当事人捺印确认。按程序告知后，让当事人在强制单上签名，强制单当事人联当场送达当事人。地址送达确认书的联系方式和地址填写完整。",
+                    "步骤十三：记录车上人员信息（姓名、身份证号，电话号码，和当事人关系）。",
+                    "步骤十四：至少两民警一辅警3人准备保温箱（里面放置一个数码鹰）、封装袋、封条、液体胶水、黑色签字笔和印泥，带驾驶员到XX医院抽血。抽血前要通知家属（告知要检验血样、尿样，约束至酒醒）。询问当事人：“根据规定，抽取血样需告知你的家属，请你提供联系方式。”如果当事人拒绝提供家属联系方式或家属无法联系的应该在后续提取笔录中注明原因。抽血过程中制作提取笔录（系统正常时必须由用集指系统开具）由当事人、民警、抽血医生签字。",
+                    "步骤十五：到达医院后，待当事人坐在抽血窗口后，拍摄一张采血地点的环境照片。提醒医生不得使用含酒精消毒液、应当使用抗凝管，抽取2管血样，每管不少于4ml，血管摇晃5-8次。",
+                    {
+                        text: "步骤十六：对抽血过程进行和抽血部位进行拍摄照片（能够看清当事人面部特征），拍摄血样试管2管（每管各一张，能看清试管编号）。",
+                        image: "images/blood_tubes.jpg", desc: "血样试管照片"
+                    },
+                    {
+                        text: "步骤十七：民警用警务通进入公安交通集成指挥平台，选择呼气管理模块，选择手动登记呼气酒精含量检测，填写相关信息，仪器编号为呼气测试单上的编号，信息填写完后点提交，再点打印，让当事人在呼气酒精含量检测单上签字、捺印。再选择血检填写《血液样本提取笔录》相关信息，①简要案情（范例）：2025年2月1日20时0分，张三在Gxx某某高速XX方向XX公里XX米涉嫌醉酒驾驶浙K88888小型轿车发生事故被民警查获。②查获地点和强制单上地址一致。③血样提取时间按实际写，提取地点：XX医院。④样试管编号扫试管上的编码，含量4ml，注意有效期,血样提取人员单位：XX医院；提取人员医生签名。侦查人员2个民警签字，记录人一个民警签字，当事人签字捺印；⑤家属通知情况按实际填写。⑥见证人签名：有见证人的，让见证人签字（留电话和身份证号码），无见证人写无,不能空。先打印血样提取笔录照片，再上传照片，然后点提交。",
+                        images: [
+                            {src: "images/platform_1.jpg", desc: "1. 集指中心界面红框标注"},
+                            {src: "images/platform_2.jpg", desc: "2. 呼气酒精含量检测单"},
+                            {src: "images/platform_3.jpg", desc: "3. 血液样本提取笔录"}
+                        ]
+                    },
+                    {
+                        text: "步骤十八：民警将试管识别编码副码撕下黏贴至血液样本提取笔录中，血样试管当着当事人的面分别进行封装、粘贴封条，血液入封装袋记得拍摄照片。",
+                        image: "images/tube_barcode.jpg", desc: "贴好副码的试管"
+                    },
+                    "步骤十九：医生和民警在封装袋上签字，让当事人在包装袋封口处签字、捺印，并对该过程分别拍摄照片（签字、捺印各拍一张，两位民警入镜）。",
+                    "步骤二十：血管封装袋放入箱子，箱子内有一个数码鹰，全程处于数码鹰拍摄之下。",
+                    "步骤二十一：将嫌疑人带至XX派出所排查是否吸食常用毒品，并制作尿样提取笔录。特别不配合人员可以在醒酒后检测。",
+                    "步骤二十二：由2位民警各自佩戴数码鹰，将血样与一台数码鹰（摄像头朝上）一起放到内有冰袋的保温箱里，将血样送至支队涉案财物室，由支队涉案财物保管员放置到冰箱保鲜层内。注意要确保入库或送检时三名人员出现在监控底下。",
+                    "步骤二十三：将醉酒人员移送至丽水市中心医院约束至酒醒，如果案件事实清楚，证据充分且嫌疑人对醉酒驾驶无异议的，可以在填写保证书后，由亲属领回醒酒看护。",
+                    "步骤二十四：当事人醒酒后，24小时内对其制作笔录；血样送丽水市人民医院司法鉴定所（两个民警，各带警官证、执法记录仪、血液样本提取笔录、血检委托书一式两份）；相关材料移交六大队。"
+                ]
+            },
+
+            // 2. 事故 - 醉驾 (含3图步骤)
+            'accident_drunk': {
+                title: '事故 - 醉驾',
+                steps: [
+                    {
+                        text: "步骤一：到达现场，确保执法记录仪工作正常，将相关当事人转移到护栏外或其它安全区域，做好现场安全防护，布置好防闯入设备。指令现场辅警看好当事人，确保其安全。现场至少需要两个民警、呼气式酒精测试仪、保温箱（里面放置一个数码鹰）、封装袋、封条、液体胶水、黑色签字笔、印泥。",
+                        image: "images/equipment.jpg", desc: "所需装备合集"
+                    },
+                    "步骤二：在现场用快测棒对在场所有人员进行测试，确认驾驶员存在酒驾或醉驾情形，上报值班领导，请求支援。",
+                    "步骤三：要求当事人出示驾驶证、行驶证，保管好事故车辆钥匙。询问是谁开的车，当事人是什么时候、在哪里喝的酒，是不是党员，是不是公职人员。",
+                    {
+                        text: "步骤四：在等待另一个民警到达现场前，将相关情况报告指挥中心，查询相关车辆卡口照片及事故视频，确定驾驶人员以及违法时间，如果车上有行车记录仪，进行调取保存。拍摄人车合一照、车辆位置方位照，要求前后角度，能够显示位置信息和公里桩数。对事故现场进行拍照勘察，制作相关文书。",
+                        image: "images/monitor.jpg", desc: "卡口照片示例"
+                    },
+                    "步骤五：在另一民警到达现场后，检查呼气式酒精测试仪标定有效性、时间（与北京时间校对）、打印纸、单位（mg/100ml）是否正常。对现场人员进行呼气式酒精测试，注意双车或多车事故对所有驾驶员及不能排除有驾驶嫌疑的饮酒人员都要进行测试。",
+                    "步骤六：用呼气式酒精测试仪进行测试时，记录好呼气时间，指令辅警数码鹰全程录像，并用手机进行拍照，照片要求包含民警和当事人的全景照片。呼气后，拍摄结果数值的照片（两位民警入镜）。\n注意：呼气时间和查获时间不超过20分钟，从要求进行呼气测试起15分钟内仍不配合或未成功，视为拒绝呼气式测试，开具强制措施，强制其到医院采血；测试仪显示血液酒精含量数值的，即为测试成功，不得再次对嫌疑人进行检测。",
+                    "步骤七：让当事人确认呼气式酒精测试仪的结果，询问对于测试结果有无异议，在酒精测试仪上输入相关信息（车牌号、驾驶证号、姓名等信息），打印呼气式仪结果单据。",
+                    "步骤八：两个民警在测试结果单上签名字，注明查获地点，如果是在收费站请写明进出口内外广场。注意：车牌后写明车型，执法单位写到大队一级。",
+                    {
+                        text: "步骤九：让当事人在测试结果单上签字、捺手印，如果当事人拒签，则注明当事人拒签。注意：无异议、名字都要签，此时要指令辅警拍照，签无异议和签名字各需拍照一张，要求能看清当事人面部特征。如果有见证人让其签字，留下身份证号码和手机号码。",
+                        image: "images/print_slip.jpg", desc: "规范填写的呼气结果单"
+                    },
+                    "步骤十：一个民警在当事人或见证人的见证下对车辆（包括后备箱）进行细致勘察，排除在车上饮酒的嫌疑，拍摄车辆内部照片若干张。如有酒瓶等相关物证，进行采集封装，并制作现场检查笔录。",
+                    "步骤十一：另一个民警向值班领导请示采取强制措施，必须报告要扣留驾驶证、抽血、验尿以及扣留机动车。领导同意后，用代码7907（醉酒驾驶发生事故）开具强制措施，强制单上违法时间按照卡口上时间，如果没有，用报警时间。注意：强制措施勾选扣留驾驶证和检验血样、尿样；用代码5093扣留机动车（有挂车的，备注填写挂车信息），选择六大队办理。注意：对于涉嫌饮酒且不能排除有驾驶嫌疑的人员也要进行样采血。",
+                    "步骤十二：有涂改的现场让当事人捺印确认。按程序告知后，让当事人在强制单上签名，强制单当事人联当场送达当事人。地址送达确认书的联系方式和地址填写完整。",
+                    "步骤十三：记录车上人员信息（姓名、身份证号，电话号码，和当事人关系）。如果使用警车将当事人带回队部处理，应履行口头传唤程序“因你涉嫌醉酒驾驶机动车的违法行为，根据《公安机关办理行政案件程序规定》第53条之规定，现口头传唤你到高速X大队接受处理”并通知家属。",
+                    "步骤十四：至少两民警一辅警3人准备保温箱（里面放置一个数码鹰）、封装袋、封条、液体胶水、黑色签字笔和印泥，带驾驶员到XX医院抽血。抽血前要通知家属（告知要检验血样、尿样，约束至酒醒）。询问当事人：“根据规定，抽取血样需告知你的家属，请你提供联系方式。”如果当事人拒绝提供家属联系方式或家属无法联系的应该在后续提取笔录中注明原因。抽血过程中制作提取笔录（系统正常时必须由用集指系统开具）由当事人、民警、抽血医生签字。",
+                    "步骤十五：到达医院后，待当事人坐在抽血窗口后，拍摄一张采血地点的环境照片。提醒医生不得使用含酒精消毒液、应当使用抗凝管，抽取2管血样，每管不少于4ml，血管摇晃5-8次。",
+                    {
+                        text: "步骤十六：对抽血过程进行和抽血部位进行拍摄照片（能够看清当事人面部特征），拍摄血样试管2管（每管各一张，能看清试管编号）。",
+                        image: "images/blood_tubes.jpg", desc: "血样试管照片"
+                    },
+                    {
+                        text: "步骤十七：民警用警务通进入公安交通集成指挥平台，选择呼气管理模块，选择手动登记呼气酒精含量检测，填写相关信息，仪器编号为呼气测试单上的编号，信息填写完后点提交，再点打印，让当事人在呼气酒精含量检测单上签字、捺印。再选择血检填写《血液样本提取笔录》相关信息，①简要案情（范例）：2025年2月1日20时0分，张三在Gxx某某高速XX方向XX公里XX米涉嫌醉酒驾驶浙K88888小型轿车发生事故被民警查获。②查获地点和强制单上地址一致。③血样提取时间按实际写，提取地点：XX医院。④样试管编号扫试管上的编码，含量4ml，注意有效期,血样提取人员单位：XX医院；提取人员医生签名。侦查人员2个民警签字，记录人一个民警签字，当事人签字捺印；⑤家属通知情况按实际填写。⑥见证人签名：有见证人的，让见证人签字（留电话和身份证号码），无见证人写无,不能空。先打印血样提取笔录照片，再上传照片，然后点提交。",
+                        images: [
+                            {src: "images/platform_1.jpg", desc: "1. 集指中心界面红框标注"},
+                            {src: "images/platform_2.jpg", desc: "2. 呼气酒精含量检测单"},
+                            {src: "images/platform_3.jpg", desc: "3. 血液样本提取笔录"}
+                        ]
+                    },
+                    {
+                        text: "步骤十八：民警将试管识别编码副码撕下黏贴至血液样本提取笔录中，血样试管当着当事人的面分别进行封装、粘贴封条，血液入封装袋记得拍摄照片。",
+                        image: "images/tube_barcode.jpg", desc: "贴好副码的试管"
+                    },
+                    "步骤十九：医生和民警在封装袋上签字，让当事人在包装袋封口处签字、捺印，并对该过程分别拍摄照片（签字、捺印各拍一张，两位民警入镜）。",
+                    "步骤二十：血管封装袋放入箱子，箱子内有一个数码鹰，全程处于数码鹰拍摄之下。",
+                    "步骤二十一：将嫌疑人带至XX派出所排查是否吸食常用毒品，并制作尿样提取笔录。特别不配合人员可以在醒酒后检测。",
+                    "步骤二十二：由2位民警各自佩戴数码鹰，将血样与一台数码鹰（摄像头朝上）一起放到内有冰袋的保温箱里，将血样送至支队涉案财物室，由支队涉案财物保管员放置到冰箱保鲜层内。注意要确保入库或送检时三名人员出现在监控底下。",
+                    "步骤二十三：将醉酒人员移送至丽水市中心医院约束至酒醒，如果案件事实清楚，证据充分且嫌疑人对醉酒驾驶无异议的，可以在填写保证书后，由亲属领回醒酒看护。",
+                    "步骤二十四：当事人醒酒后，24小时内对其制作笔录；血样送丽水市人民医院司法鉴定所（两个民警，各带警官证、执法记录仪、血液样本提取笔录、血检委托书一式两份）；相关材料移交六大队。"
+                ]
+            },
+
+            // 3. 巡逻 - 酒驾
+            'patrol_alcohol': {
+                title: '巡逻 - 酒驾',
+                steps: [
+                    {
+                        text: "步骤一：巡逻时发现酒驾，确保执法记录仪工作正常，现场做好安全防护，将相关当事人转移到护栏外或其它安全区域，布置好防闯入设备。指令现场辅警看好当事人，确保其安全。现场至少需要两个民警、呼气式酒精测试仪、保温箱（里面放置一个数码鹰）、封装袋、封条、液体胶水、黑色签字笔、印泥。",
+                        image: "images/equipment.jpg", desc: "所需装备"
+                    },
+                    "步骤二：在现场用快测棒对车上人员进行测试，确认驾驶员存在酒驾或醉驾情形，上报值班领导，请求支援。",
+                    "步骤三：要求当事人出示驾驶证、行驶证，保管好事故车辆钥匙。询问是谁开的车，当事人是什么时候、在哪里喝的酒，是不是党员，是不是公职人员。",
+                    "步骤四：在等待另一个民警到达现场前，将相关情况报告指挥中心，查询相关车辆卡口照片及事故视频，确定驾驶人员以及违法时间（卡口时间为违法时间），如果车上有行车记录仪，进行调取保存。拍摄人车合一照、车辆位置方位照，要求前后角度，能够显示位置信息和公里桩数。如果是带至安全区域再行开具强制措施凭证，必须告知嫌疑人为确保安全，将其带至安全区域。如果使用警车将当事人带回队部处理，应履行口头传唤程序“因你涉嫌醉酒驾驶机动车的违法行为，根据《公安机关办理行政案件程序规定》第53条之规定，现口头传唤你到高速X大队接受处理”并通知家属。",
+                    "步骤五：在另一民警到达现场或安全区域后，检查呼气式酒精测试仪标定有效性、时间（与北京时间校对）、打印纸、单位（mg/100ml）是否正常。对现场人员进行呼气式酒精测试，注意对不能排除有驾驶嫌疑的饮酒人员也要进行测试。",
+                    "步骤六：用呼气式酒精测试仪进行测试时，记录好呼气时间，指令辅警数码鹰全程录像，并用手机进行拍照，照片要求包含民警和当事人的全景照片。呼气后，拍摄结果数值的照片。\n注意：呼气时间和查获时间不超过20分钟，从要求进行呼气测试起15分钟内仍不配合或未成功，视为拒绝呼气式测试，开具强制措施，强制其到医院采血；测试仪显示血液酒精含量数值的，即为测试成功，不得再次对嫌疑人进行检测。",
+                    "步骤七：让当事人确认呼气式酒精测试仪的结果，询问对于测试结果有无异议，在酒精测试仪上输入相关信息（车牌号、驾驶证号、姓名等信息），打印呼气式仪结果单据。",
+                    "步骤八：两个民警在测试结果单上签名字，注明查获地点，如果是在收费站请写明进出口内外广场。注意：车牌后写明车型，执法单位写到大队一级。",
+                    {
+                        text: "步骤九：让当事人在测试结果单上签字、捺手印，如果当事人拒签，则注明当事人拒签。注意：无异议、名字都要签，此时要指令辅警拍照，签无异议和签名字各需拍照一张，要求能看清当事人面部特征。如果有见证人让其签字，留下身份证号码和手机号码。",
+                        image: "images/print_slip.jpg", desc: "规范填写的呼气结果单"
+                    },
+                    "步骤十：一个民警在当事人或见证人的见证下对车辆（包括后备箱）进行细致勘察，排除在车上饮酒的嫌疑，拍摄车辆内部照片若干张。如有酒瓶等相关物证，进行采集封装，并制作现场检查笔录。",
+                    "步骤十一：另一个民警向值班领导请示采取强制措施，必须报告要扣留驾驶证。领导同意后，用代码1712开具强制措施（扣证要拍照），强制单上违法时间为卡口照片时间，如果没有，用报警时间。注意：处理单位选择X大队。现场未带驾驶证用6086扣车（车子前后拍照），备注手写涉嫌饮酒驾驶1712（ 实际值xxmg/100mL，标准值80mg/100mL），并捺手印，有挂车的,备注填写挂车信息，如浙K1234挂/重型平板半挂车,并备注车辆移至不影响交通安全的地方,填写好扣车单。",
+                    "步骤十二：有涂改的现场让当事人捺印确认。按程序告知后，让当事人在强制单上签名，强制单当事人联当场送达当事人。地址送达确认书的联系方式和地址填写完整。",
+                    "步骤十三：记录车上人员信息（姓名、身份证号，电话号码，和当事人关系）。",
+                    "步骤十四：将车子开到出口，让驾驶员联系家人开走车子，接走自己。"
+                ]
+            },
+
+            // 4. 巡逻 - 醉驾 (含3图步骤)
+            'patrol_drunk': {
+                title: '巡逻 - 醉驾',
+                steps: [
+                    {
+                        text: "步骤一：巡逻时发现醉驾，确保执法记录仪工作正常，现场做好安全防护，将相关当事人转移到护栏外或其它安全区域，布置好防闯入设备。指令现场辅警看好当事人，确保其安全。现场至少需要两个民警、呼气式酒精测试仪、保温箱（里面放置一个数码鹰）、封装袋、封条、液体胶水、黑色签字笔、印泥。",
+                        image: "images/equipment.jpg", desc: "所需装备"
+                    },
+                    "步骤二：在现场用快测棒对车上人员进行测试，确认驾驶员存在酒驾或醉驾情形，上报值班领导，请求支援。",
+                    "步骤三：要求当事人出示驾驶证、行驶证，保管好事故车辆钥匙。询问是谁开的车，当事人是什么时候、在哪里喝的酒，是不是党员，是不是公职人员。",
+                    "步骤四：在等待另一个民警到达现场前，将相关情况报告指挥中心，查询相关车辆卡口照片及视频，确定驾驶人员以及违法时间，如果车上有行车记录仪，进行调取保存。拍摄人车合一照、车辆位置方位照，要求前后角度，能够显示位置信息和公里桩数。如果是带至安全区域再行开具强制措施凭证，必须告知嫌疑人为确保安全，将其带至安全区域。如果使用警车将当事人带回队部处理，应履行口头传唤程序“因你涉嫌醉酒驾驶机动车的违法行为，根据《公安机关办理行政案件程序规定》第53条之规定，现口头传唤你到高速X大队接受处理”并通知家属。",
+                    "步骤五：在另一民警到达现场或安全区域后，检查呼气式酒精测试仪标定有效性、时间（与北京时间校对）、打印纸、单位（mg/100ml）是否正常。对现场人员进行呼气式酒精测试，注意对不能排除有驾驶嫌疑的饮酒人员也要进行测试。",
+                    "步骤六：用呼气式酒精测试仪进行测试时，记录好呼气时间，指令辅警数码鹰全程录像，并用手机进行拍照，照片要求包含民警和当事人的全景照片。呼气后，拍摄结果数值的照片（两位民警入镜）。\n注意：呼气时间和查获时间不超过20分钟，从要求进行呼气测试起15分钟内仍不配合或未成功，视为拒绝呼气式测试，开具强制措施，强制其到医院采血；测试仪显示血液酒精含量数值的，即为测试成功，不得再次对嫌疑人进行检测。",
+                    "步骤七：让当事人确认呼气式酒精测试仪的结果，询问对于测试结果有无异议，在酒精测试仪上输入相关信息（车牌号、驾驶证号、姓名等信息），打印呼气式仪结果单据。",
+                    "步骤八：两个民警在测试结果单上签名字，注明查获地点，如果是在收费站请写明进出口内外广场。注意：车牌后写明车型，执法单位写到大队一级。",
+                    {
+                        text: "步骤九：让当事人在测试结果单上签字、捺手印，如果当事人拒签，则注明当事人拒签。注意：无异议、名字都要签，此时要指令辅警拍照，签无异议和签名字各需拍照一张，要求能看清当事人面部特征。如果有见证人让其签字，留下身份证号码和手机号码。",
+                        image: "images/print_slip.jpg", desc: "规范填写的呼气结果单"
+                    },
+                    "步骤十：一个民警在当事人或见证人的见证下对车辆（包括后备箱）进行细致勘察，排除在车上饮酒的嫌疑，拍摄车辆内部照片若干张。如有酒瓶等相关物证，进行采集封装，并制作现场检查笔录。",
+                    "步骤十一：另一个民警向值班领导请示采取强制措施，必须报告要扣留驾驶证、抽血、验尿以及扣留机动车。领导同意后，用代码6032(醉酒驾驶非营运机动车)/6033（醉酒驾驶营运机动车）开具强制措施，强制单上违法时间按照监控上时间，如果没有，用报警时间。注意：强制措施勾选扣留驾驶证和检验血样、尿样；用扣押清单扣留机动车（有挂车的，备注填写挂车信息），选择六大队办理。注意：对于涉嫌饮酒且不能排除有驾驶嫌疑的人员也要进行样采血。",
+                    "步骤十二：现场未带驾驶证用6086扣车，备注手写涉嫌醉酒驾驶6032/6033（ 实际值xxmg/100mL，标准值80mg/100mL），并捺手印。备注车辆移至不影响交通安全的地方。有挂车的，备注填写挂车信息，如浙K1234挂/重型平板半挂车。",
+                    "步骤十三：有涂改的现场让当事人捺印确认。按程序告知后，让当事人在强制单上签名，强制单当事人联当场送达当事人。地址送达确认书的联系方式和地址填写完整。",
+                    "步骤十四：记录车上人员信息（姓名、身份证号，电话号码，和当事人关系）。",
+                    "步骤十五：至少两民警一辅警3人准备保温箱（里面放置一个数码鹰）、封装袋、封条、液体胶水、黑色签字笔和印泥，带驾驶员到松阳人民医院、遂昌县中医院或者丽水市人民医院抽血。抽血前要通知家属（告知要检验血样、尿样，约束至酒醒）。询问当事人：“根据规定，抽取血样需告知你的家属，请你提供联系方式。”如果当事人拒绝提供家属联系方式或家属无法联系的应该在后续提取笔录中注明原因。抽血过程中制作提取笔录（系统正常时必须由用集指系统开具）由当事人、民警、抽血医生签字。",
+                    "步骤十六：到达医院后，待当事人坐下后，拍摄一张采血地点的环境照片。提醒医生不得使用含酒精消毒液、应当使用抗凝管，抽取2管血样，每管不少于4ml，血管摇晃5-8次；",
+                    {
+                        text: "步骤十七：对抽血过程进行和抽血部位进行拍摄照片（能够看清当事人面部特征），拍摄血样试管2管（每管各一张，能看清试管编号）。",
+                        image: "images/blood_tubes.jpg", desc: "血样试管照片"
+                    },
+                    {
+                        text: "步骤十八：民警用警务通进入公安交通集成指挥平台，选择呼气管理模块，选择手动登记呼气酒精含量检测，填写相关信息，仪器编号为呼气测试单上的编号，信息填写完后点提交，再点打印，让当事人在呼气酒精含量检测单上签字、捺印。再选择血检填写《血液样本提取笔录》相关信息，①简要案情（范例）：2024年2月1日20时0分，张三在G4012溧宁高速XX方向XX公里XX米涉嫌醉酒驾驶浙K88888小型轿车发生事故被民警查获。②查获地点和强制单上地址一致。③血样提取时间按实际写，提取地点：XX医院。④样试管编号扫试管上的编码，含量4ml，注意有效期,血样提取人员单位：XX医院；提取人员医生签名。侦查人员2个民警签字，记录人一个民警签字，当事人签字捺印；⑤家属通知情况按实际填写。⑥见证人签名：有见证人的，让见证人签字（留电话和身份证号码），无见证人写无,不能空。先打印血样提取笔录照片，再上传照片，然后点提交。",
+                        images: [
+                            {src: "images/platform_1.jpg", desc: "1. 集指中心界面红框标注"},
+                            {src: "images/platform_2.jpg", desc: "2. 呼气酒精含量检测单"},
+                            {src: "images/platform_3.jpg", desc: "3. 血液样本提取笔录"}
+                        ]
+                    },
+                    {
+                        text: "步骤十九：民警将试管识别编码副码撕下黏贴至血液样本提取笔录中，血样试管当着当事人的面分别进行封装、粘贴封条，血液入封装袋记得拍摄照片。",
+                        image: "images/tube_barcode.jpg", desc: "贴好副码的试管"
+                    },
+                    "步骤二十：医生和民警在封装袋上签字，让当事人在包装袋封口处签字、捺印，并对该过程分别拍摄照片（签字、捺印各拍一张，两位民警入镜）。",
+                    "步骤二十一：血管封装袋放入箱子，箱子内有一个数码鹰，全程处于数码鹰拍摄之下。",
+                    "步骤二十二：将嫌疑人带至XX派出所排查是否吸食常用毒品，并制作尿样提取笔录。特别不配合人员可以在醒酒后检测。",
+                    "步骤二十三：由2位民警各自佩戴数码鹰，将血样与一台数码鹰（摄像头朝上）一起放到内有冰袋的保温箱里，将血样送至支队涉案财物室，由支队涉案财物保管员放置到冰箱保鲜层内。注意要确保入库或送检时三名人员出现在监控底下。",
+                    "步骤二十四：将醉酒人员移送至丽水市中心医院约束至酒醒，如果案件事实清楚，证据充分且嫌疑人对醉酒驾驶无异议的，可以在填写保证书后，由亲属领回醒酒看护。",
+                    "步骤二十五：当事人醒酒后，24小时内对其制作笔录；血样送丽水市人民医院司法鉴定所（两个民警，各带警官证、执法记录仪、血液样本提取笔录、血检委托书一式两份）；相关材料移交六大队。"
+                ]
+            },
+
+            // 5. 整治 - 酒驾
+            'crackdown_alcohol': {
+                title: '整治 - 酒驾',
+                steps: [
+                    {
+                        text: "步骤一：在酒驾整治开始前，确保执法记录仪工作正常，现场下列装设备和工具齐备：快测棒、呼气式酒精测试仪、保温箱（里面放置一个数码鹰）、封装袋、封条、液体胶水、黑色签字笔、印泥。",
+                        image: "images/equipment.jpg", desc: "所需装备"
+                    },
+                    "步骤二：快测棒显示当事人饮酒后驾驶机动车后，记录时间（查获时间），要求当事人出示驾驶证、行驶证，保管好车辆钥匙。询问是谁开的车，当事人是什么时候、在哪里喝的酒，是不是党员，是不是公职人员。",
+                    "步骤三：拍摄人车合一照、车辆位置方位照，要求前后角度，能够显示位置信息。",
+                    "步骤四：检查呼气式酒精测试仪标定有效性、时间（与北京时间校对）、打印纸、单位（mg/100ml）是否正常。",
+                    "步骤五：用呼气式酒精测试仪进行测试，记录好呼气时间，指令辅警数码鹰全程录像，并用手机进行拍照，照片要求包含民警和当事人的全景照片。呼气后，拍摄结果数值的照片。\n注意：呼气时间和查获时间不超过20分钟，从要求进行呼气测试起15分钟内仍不配合或未成功，视为拒绝呼气式测试，开具强制措施，强制其到医院采血；测试仪显示血液酒精含量数值的，即为测试成功，不得再次对嫌疑人进行检测。",
+                    "步骤六：让当事人确认呼气式酒精测试仪的结果，询问对于测试结果有无异议，在酒精测试仪上输入相关信息（车牌号、驾驶证号、姓名等信息），打印呼气式仪结果单据。",
+                    "步骤七：两个民警在测试结果单上签名字，注明查获地点，如果是在收费站请写明进出口内外广场。注意：车牌后写明车型，执法单位写到大队一级。",
+                    {
+                        text: "步骤八：让当事人在测试结果单上签字、捺手印，如果当事人拒签，则注明当事人拒签。注意：无异议、名字都要签，此时要指令辅警拍照，签无异议和签名字各需拍照一张，要求能看清当事人面部特征。如果有见证人让其签字，留下身份证号码和手机号码。",
+                        image: "images/print_slip.jpg", desc: "规范填写的呼气结果单"
+                    },
+                    "步骤九：在当事人或见证人的见证下对车辆（包括后备箱）进行细致勘察，排除在车上饮酒的嫌疑，拍摄车辆内部照片若干张。如有酒瓶等相关物证，进行采集封装，并制作现场检查笔录。",
+                    "步骤十：请示值班领导采取强制措施（必须告知扣留驾驶证)，值班领导同意后，用1712开具强制措施凭证，违法时间为查获时间，强制措施勾选扣留驾驶证。现场未带驾驶证用6086扣车，注意扣车前后拍照，备注手写涉嫌饮酒驾驶机动车1712（ 实际值xxmg/100mL，标准值80mg/100mL），并捺手印，填写扣车单。",
+                    "步骤十一：如果是带至安全区域再行开具强制措施凭证，必须告知嫌疑人为确保安全，将其带至安全区域；备注车辆移至不影响交通安全的地方，有挂车的，备注填写挂车信息，如浙K1234挂/重型平板半挂车。",
+                    "步骤十二：有涂改的现场让当事人捺印确认。按程序告知后，让当事人在强制单上签名，强制单当事人联当场送达当事人。地址送达确认书的联系方式和地址填写完整。记录车上人员信息，包括姓名、身份证号，电话号码，和当事人关系。",
+                    "步骤十三：将驾驶员带离，车子开到出口，让其联系家人接走人，开走车子。"
+                ]
+            },
+
+            // 6. 整治 - 醉驾 (含3图步骤)
+            'crackdown_drunk': {
+                title: '整治 - 醉驾',
+                steps: [
+                    {
+                        text: "步骤一：在酒驾整治开始前，确保执法记录仪工作正常，现场下列装设备和工具齐备：快测棒、呼气式酒精测试仪、保温箱（里面放置一个数码鹰）、封装袋、封条、液体胶水、黑色签字笔、印泥。",
+                        image: "images/equipment.jpg", desc: "所需装备"
+                    },
+                    "步骤二：快测棒显示当事人饮酒后驾驶机动车后，记录时间（查获时间），要求当事人出示驾驶证、行驶证，保管好车辆钥匙。询问是谁开的车，当事人是什么时候、在哪里喝的酒，是不是党员，是不是公职人员。",
+                    "步骤三：拍摄人车合一照、车辆位置方位照，要求前后角度，能够显示位置信息。",
+                    "步骤四：检查呼气式酒精测试仪标定有效性、时间（与北京时间校对）、打印纸、单位（mg/100ml）是否正常。",
+                    "步骤五：用呼气式酒精测试仪进行测试，记录好呼气时间，指令辅警数码鹰全程录像，并用手机进行拍照，照片要求包含民警和当事人的全景照片。呼气后，拍摄结果数值的照片。\n注意：呼气时间和查获时间不超过20分钟，从要求进行呼气测试起15分钟内仍不配合或未成功，视为拒绝呼气式测试，开具强制措施，强制其到医院采血；测试仪显示血液酒精含量数值的，即为测试成功，不得再次对嫌疑人进行检测。",
+                    "步骤六：让当事人确认呼气式酒精测试仪的结果，询问对于测试结果有无异议，在酒精测试仪上输入相关信息（车牌号、驾驶证号、姓名等信息），打印呼气式仪结果单据。",
+                    "步骤七：两个民警在测试结果单上签名字，注明查获地点，如果是在收费站请写明进出口内外广场。注意：车牌后写明车型，执法单位写到大队一级。",
+                    {
+                        text: "步骤八：让当事人在测试结果单上签字、捺手印，如果当事人拒签，则注明当事人拒签。注意：无异议、名字都要签，此时要指令辅警拍照，签无异议和签名字各需拍照一张，要求能看清当事人面部特征。如果有见证人让其签字，留下身份证号码和手机号码。",
+                        image: "images/print_slip.jpg", desc: "规范填写的呼气结果单"
+                    },
+                    "步骤九：在当事人或见证人的见证下对车辆（包括后备箱）进行细致勘察，排除在车上饮酒的嫌疑，拍摄车辆内部照片若干张。如有酒瓶等相关物证，进行采集封装，并制作现场检查笔录。",
+                    "步骤十：请示值班领导采取强制措施（必须告知扣留驾驶证和抽血、验尿），值班领导同意后，用6032(非营运)或者6033（营运）开具强制措施凭证，违法时间为查获时间，强制措施勾选扣留驾驶证和检验血样、尿样。现场未带驾驶证用6086扣车，备注手写涉嫌醉酒驾驶6032/6033（实际值xxmg/100mL，标准值80mg/100mL），并捺手印,选择六大队办理。",
+                    "步骤十一：再用扣押清单扣留机动车。如果是带至安全区域再行开具强制措施凭证，必须告知嫌疑人为确保安全，将其带至安全区域；如果使用警车将当事人带回队部处理，应履行口头传唤程序“因你涉嫌醉酒驾驶机动车的违法行为，根据《公安机关办理行政案件程序规定》第53条之规定，现口头传唤你到高速X大队接受处理”并通知家属。备注车辆移至不影响交通安全的地方，有挂车的，备注填写挂车信息，如浙K1234挂/重型平板半挂车。",
+                    "步骤十二：有涂改的现场让当事人捺印确认。按程序告知后，让当事人在强制单上签名，强制单当事人联当场送达当事人。地址送达确认书的联系方式和地址填写完整。记录车上人员信息，包括姓名、身份证号，电话号码，和当事人关系。",
+                    "步骤十三：如果使用警车将当事人带回队部处理，应履行口头传唤程序“因你涉嫌醉酒驾驶机动车的违法行为，根据《公安机关办理行政案件程序规定》第53条之规定，现口头传唤你到高速X大队接受处理”并通知家属。",
+                    "步骤十四：至少两民警一辅警3人准备保温箱（里面放置一个数码鹰）、封装袋、封条、液体胶水、黑色签字笔和印泥，带驾驶员到XX医院抽血。抽血前要通知家属（告知要检验血样、尿样，约束至酒醒）。询问当事人：“根据规定，抽取血样需告知你的家属，请你提供联系方式。”如果当事人拒绝提供家属联系方式或家属无法联系的应该在后续提取笔录中注明原因。抽血过程中制作提取笔录（系统正常时必须由用集指系统开具）由当事人、民警、抽血医生签字。",
+                    "步骤十五：到达医院后，待当事人坐下后，拍摄一张采血地点的环境照片。提醒医生不得使用含酒精消毒液、应当使用抗凝管，抽取2管血样，每管不少于4ml，血管摇晃5-8次；",
+                    {
+                        text: "步骤十六：对抽血过程进行和抽血部位进行拍摄照片（能够看清当事人面部特征），拍摄血样试管2管（每管各一张，能看清试管编号）。",
+                        image: "images/blood_tubes.jpg", desc: "血样试管照片"
+                    },
+                    {
+                        text: "步骤十七：民警用警务通进入公安交通集成指挥平台，选择呼气管理模块，选择手动登记呼气酒精含量检测，填写相关信息，仪器编号为呼气测试单上的编号，信息填写完后点提交，再点打印，让当事人在呼气酒精含量检测单上签字、捺印。再选择血检填写《血液样本提取笔录》相关信息，①简要案情（范例）：2024年2月1日20时0分，张三在G4012溧宁高速XX方向XX公里XX米涉嫌醉酒驾驶浙K88888小型轿车发生事故被民警查获。②查获地点和强制单上地址一致。③血样提取时间按实际写，提取地点：XX医院。④样试管编号扫试管上的编码，含量4ml，注意有效期,血样提取人员单位：XX医院；提取人员医生签名。侦查人员2个民警签字，记录人一个民警签字，当事人签字捺印；⑤家属通知情况按实际填写。⑥见证人签名：有见证人的，让见证人签字（留电话和身份证号码），无见证人写无,不能空。先打印血样提取笔录照片，再上传照片，然后点提交。",
+                        images: [
+                            {src: "images/platform_1.jpg", desc: "1. 集指中心界面红框标注"},
+                            {src: "images/platform_2.jpg", desc: "2. 呼气酒精含量检测单"},
+                            {src: "images/platform_3.jpg", desc: "3. 血液样本提取笔录"}
+                        ]
+                    },
+                    {
+                        text: "步骤十八：民警将试管识别编码副码撕下黏贴至血液样本提取笔录中，血样试管分别进行封装、粘贴封条，血液入封装袋拍摄照片。",
+                        image: "images/tube_barcode.jpg", desc: "贴好副码的试管"
+                    },
+                    "步骤十九：医生和民警在封装袋上签字，让当事人在包装袋封口处签字、捺印，并对该过程分别拍摄照片（签字、捺印各拍一张）。",
+                    "步骤二十：将血管当着当事人的面各放入一个包装袋，用液体胶封袋。血管包装袋和箱子全程处于数码鹰之下。",
+                    "步骤二十一：将嫌疑人带至XX派出所排查是否吸食常用毒品，并制作尿样提取笔录。特别不配合人员可以在醒酒后检测。",
+                    "步骤二十二：将血样送至支队涉案财物室冰箱保鲜层内。将血样与一名民警的数码鹰一起放保温箱（摄像头朝上），里面放冰袋（在冰箱里），再由2位民警交由支队涉案财物保管员，确保入库或送检时三名人员出现在监控底下）",
+                    "步骤二十三：将醉酒人员移送至丽水市中心医院约束至酒醒，如果案件事实清楚，证据充分且嫌疑人对醉酒驾驶无异议的，可以由亲属领回醒酒看护，并填写保证书。",
+                    "步骤二十四：当事人醒酒后，24小时内对其制作笔录；血样送丽水市人民医院司法鉴定所（两个民警，各带警官证、执法记录仪、血液样本提取笔录、血检委托书一式两份）；相关材料移交六大队。"
+                ]
+            }
+        };
+
+        // ================= 逻辑控制区 =================
+        let currentState = { steps: [], index: 0, logs: [] };
+
+        function startApp(key) {
+            const data = dataStore[key];
+            currentState = {
+                steps: data.steps,
+                index: 0,
+                logs: [`【${data.title}】`, `开始时间：${new Date().toLocaleString()}`]
+            };
+            
+            document.getElementById('homePage').style.display = 'none';
+            document.getElementById('processPage').style.display = 'block';
+            document.getElementById('pageTitle').innerText = data.title;
+            renderSteps();
+        }
+
+        function renderSteps() {
+            const container = document.getElementById('stepListContainer');
+            container.innerHTML = '';
+            
+            currentState.steps.forEach((item, i) => {
+                if (i > currentState.index) return;
+
+                const div = document.createElement('div');
+                const isCurrent = i === currentState.index;
+                div.className = `step-card ${isCurrent ? 'active' : 'completed'}`;
+
+                // 解析标题和内容
+                let text = typeof item === 'string' ? item : item.text;
+                let title = `步骤 ${i + 1}`;
+                const colonIdx = text.indexOf('：');
+                if (colonIdx > -1 && colonIdx < 10) {
+                    title = text.substring(0, colonIdx);
+                    text = text.substring(colonIdx + 1);
+                }
+
+                // 生成图片HTML
+                let imgHtml = '';
+                // 1. 处理多图数组
+                if (item.images && item.images.length > 0) {
+                    const imgId = `imgs-${i}`;
+                    const btnText = `查看 ${item.images.length} 张示例图`;
+                    let imgsContent = item.images.map(img => `
+                        <div class="img-item">
+                            <img src="${img.src}" onclick="showModal(this.src)">
+                            <div class="img-desc">${img.desc}</div>
+                        </div>
+                    `).join('');
+                    
+                    imgHtml = `
+                        <button class="img-btn" onclick="toggleDisplay('${imgId}')">📷 ${btnText}</button>
+                        <div id="${imgId}" class="img-area">${imgsContent}</div>
+                    `;
+                } 
+                // 2. 处理单图
+                else if (typeof item === 'object' && item.image) {
+                    const imgId = `img-${i}`;
+                    imgHtml = `
+                        <button class="img-btn" onclick="toggleDisplay('${imgId}')">📷 查看示例图</button>
+                        <div id="${imgId}" class="img-area">
+                            <div class="img-item">
+                                <img src="${item.image}" onclick="showModal(this.src)">
+                                <div class="img-desc">${item.desc || '示例图片'}</div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // 组装HTML
+                div.innerHTML = `
+                    <div class="step-header">
+                        <span class="step-title">${title}</span>
+                        <span class="step-status">${isCurrent ? '进行中' : '已完成'}</span>
+                    </div>
+                    <div class="step-content">${text}</div>
+                    ${imgHtml}
+                    ${isCurrent ? `
+                        <div class="checkbox-area">
+                            <label class="check-label">
+                                <input type="checkbox" onchange="toggleNext(this)"> 
+                                确认已执行上述步骤
+                            </label>
+                        </div>
+                    ` : ''}
+                `;
+                container.appendChild(div);
+            });
+
+            window.scrollTo({ top: 100000, behavior: 'smooth' });
+            const nextBtn = document.getElementById('nextBtn');
+            nextBtn.disabled = true;
+            nextBtn.innerText = (currentState.index === currentState.steps.length - 1) ? "🏁 完成处置" : "下一步";
+        }
+
+        function toggleDisplay(id) {
+            const el = document.getElementById(id);
+            el.style.display = el.style.display === 'block' ? 'none' : 'block';
+        }
+
+        function toggleNext(cb) {
+            document.getElementById('nextBtn').disabled = !cb.checked;
+        }
+
+        function nextStep() {
+            currentState.logs.push(`[${new Date().toLocaleTimeString()}] 完成步骤 ${currentState.index + 1}`);
+            if (currentState.index < currentState.steps.length - 1) {
+                currentState.index++;
+                renderSteps();
+            } else {
+                finishApp();
+            }
+        }
+
+        function prevStep() {
+            if (currentState.index > 0 && confirm("返回上一步将重置当前步骤状态，确定吗？")) {
+                currentState.index--;
+                currentState.logs.pop();
+                renderSteps();
+            }
+        }
+
+        function finishApp() {
+            document.getElementById('processPage').style.display = 'none';
+            document.getElementById('reportPage').style.display = 'block';
+            currentState.logs.push(`结束时间：${new Date().toLocaleString()}`);
+            document.getElementById('reportText').innerText = currentState.logs.join('\n');
+        }
+
+        function exitApp() {
+            if (confirm("确定返回首页吗？当前进度将丢失。")) location.reload();
+        }
+
+        function showModal(src) {
+            document.getElementById('imgModal').style.display = 'flex';
+            document.getElementById('modalImg').src = src;
+        }
+    </script>
+</body>
+</html>
